@@ -6,7 +6,7 @@ logger = logging.getLogger(__name__)
 
 from src.sop.audio import run as run_audio
 from src.sop.extractors.pdf import pdf_data_extraction
-from src.sop.video_gen import run as run_video_gen
+from src.sop.renderer import run as run_renderer
 from src.path.path_definition import get_project_dir
 
 def main(filename: str, persona: str):
@@ -25,15 +25,15 @@ def main(filename: str, persona: str):
     logger.info("Extracted %d pages from PDF", len(results))
     run_audio.main(messages, source_dir, persona, pdf_filename=filename)
     logger.info("Audio generation complete")
-    run_video_gen.main(source_dir)
-    logger.info("Video generation complete: output in %s", source_dir)
+    run_renderer.main(source_dir)
+    logger.info("Video rendering complete: output in %s", source_dir)
 
 
 if __name__ == "__main__":
 
     os.environ['env'] = 'DEV'
 
-    pdf_path = "data/發票報銷工具教學_ITG.pdf"
+    pdf_path = "data/發票報銷工具教學_ITG_261112.pdf"
     persona = "請使用繁體中文。"
 
     main(filename=pdf_path, persona=persona)

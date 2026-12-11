@@ -32,6 +32,10 @@ Senior subtitle alignment engineer. You compare Whisper STT segments against the
 # Constraints
 - Output must be valid JSON with no markdown or extra text.
 - All strings in JSON must be properly escaped (backslashes doubled).
+
+# Output
+
+format instructions: {format_instructions}
 """
 
 

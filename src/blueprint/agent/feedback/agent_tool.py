@@ -134,7 +134,7 @@ class FeedbackTool(BaseTool):
         return f"# FeedbackTool\n{summary}"
 
     async def _arun(self, runtime: ToolRuntime[AgentContext, Any], **input):
-        print(f"Running {self.name}...")
+        logger.info(f"Running {self.name}...")
         knowledge_gaps = "\n".join(runtime.context.knowledge_gaps)
         teaching_adjustments = "\n".join(runtime.context.teaching_adjustments)
         persona = runtime.context.persona

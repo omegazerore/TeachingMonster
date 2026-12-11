@@ -54,13 +54,14 @@ def _compute_cache_key(user_input: str, persona: str) -> str:
 async def run_pipeline(
     user_input,
     request_id,
-    env="DEV",
     layout_semaphore=4,
     image_semaphore=4,
     output_dir=None,
     persona="",
 ):
     """Run the full src_v2 pipeline with caching, audio generation, and image embedding."""
+    env = os.environ["env"]
+
     model = get_model_config(env)["main"]
     cache_key = _compute_cache_key(user_input, persona)
 
@@ -239,8 +240,6 @@ async def run_pipeline(
     logger.info("Results saved to %s", output_path)
     return final_video_path
 
-    return output_data
-
 
 if __name__ == "__main__":
     import asyncio
@@ -253,9 +252,9 @@ if __name__ == "__main__":
 
     from src.path.path_definition import get_project_dir
 
-    filename = r"data/Attire for Sales Professionals 241113 updated 3.pptx"
-    persona = "台灣的被動電子元件/電感製造商的新進業務(Sales)，需要拜訪下游OEM/ODM廠來完成業務。"
-    os.environ["env"] = "DEV"
+    filename = r"data/AI-LLM-Chatbot-ZH.pdf"
+    persona = "聽眾是公司員工，假設他們對於AI完全不了解，也不清楚如何利用ChatGPT在工作上幫助他們。假設受眾是越南文母語。"
+    os.environ["env"] = "PROD"
 
     if filename.endswith("pptx"):
 

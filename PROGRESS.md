@@ -4,9 +4,10 @@
 > Branch: main
 
 ## Current Focus
-整合 extractors 三大格式（PowerPoint / PDF / Word）的 pipeline，統一為 MessagesPlaceholder 架構；驗證 PDF 頁面圖像解析在真實文件上的正確性。
+SOP audio pipeline 已改用 ProcessPoolExecutor 實現真正 4 核並行 STT；下一步評估 faster-whisper 替代 openai-whisper。
 
 ## TODO
+- [ ] 評估 faster-whisper 替代 openai-whisper（batch inference + CTranslate2，記憶體 ×1 即可並行）
 - [ ] 補充單元測試與品質檢查工具（ruff / black）
 - [ ] 驗證 blueprint cache 在多次 request_id 下的命中行為
 - [ ] 驗證 slide_audit → feedback → finetuning agent loop 的收斂行為
@@ -17,6 +18,32 @@
 - [ ] 更新 registry.yaml：將 TeachingMonster 的 quality.checks 從空陣列補上基礎項目
 
 ## Done (recent)
+
+### 2026-11-11 SOP audio STT 改用 ProcessPoolExecutor 並行
+- [x] src/sop/audio/run.py：移除 asyncio + async function，改用 ProcessPoolExecutor(max_workers=4)
+- [x] 新增模組級 worker 函式 _init_whisper_worker / _transcribe_one，每個 process 獨立 load whisper model
+- [x] STT 與 correction 分離階段：先並行 transcribe 收集 stt_results，再依序跑 correction pipeline + 存字幕
+- [x] 語法驗證通過：src/sop/audio/run.py
+
+### 2026-11-10 SOP v2 邏輯正式併入 src/sop
+- [x] 複製 `src/sop_v2/renderer/` -> `src/sop/renderer/`（HTML + Playwright 影片渲染器）
+- [x] 更新 `src/sop/run.py`：入口改為呼叫 `src.sop.renderer.run`（取代舊 moviepy-based `video_gen`）
+- [x] 同步 `src/sop/audio/run.py`：加入 `subtitle/` 目錄自動建立與字幕快取機制（已有字幕則 skip）
+- [x] 語法驗證通過：`src/sop/run.py`、`src/sop/audio/run.py`、`src/sop/renderer/run.py`
+
+
+### 2026-11-10 SOP v2 HTML Renderer (full-screen image + subtitle overlay + Playwright)
+- [x] 新建 `src/sop_v2/renderer/`：HTML-based 影片渲染器，取代 moviepy-based `video_gen`
+- [x] `src/sop_v2/renderer/run.py`：
+  - 讀取 `image/slide_{N}_image.png` 並 base64 嵌入 HTML
+  - 讀取 `subtitle/slide_{N}_subtitles.json`，以 JS timer 控制字幕出現/消失時間
+  - 使用 `mutagen.mp3` 讀取 `audio/slide_{N}_audio.mp3` 取得每頁時長
+  - 生成 `player.html`：1920x1080 全螢幕圖片 + 底部字幕 overlay，自動換頁
+  - Playwright 錄製 viewport 為 silent webm
+  - ffmpeg concat 混音，輸出 `output.mp4`（libx264 + aac）
+- [x] `src/sop_v2/run.py`：改呼叫 `run_renderer.main(source_dir)`，pipeline 完整串接
+- [x] 語法驗證通過：`src/sop_v2/renderer/run.py`、`src/sop_v2/run.py`
+
 
 ### 2026-11-10 專案結構重組（src/logic/writers + src_v2 + sop_writers 合併）
 - [x] 新建 `src/blueprint/`：由 `src/logic/writers/blueprint/` 遷移（agent、post_processing、system_prompt_warehouse、generation_pipeline、run.py、structured_output）

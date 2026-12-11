@@ -80,17 +80,15 @@ def _build_config(env: str) -> dict:
          'image_quality': 'medium'
          },
     "PROD":
-        {'main':ChatOpenAI(model_name="gpt-5-mini",
+        {'main':ChatOpenAI(model_name="gpt-6-luna",
                            openai_api_key=os.environ['OPENAI_API_KEY'],
-                           temperature=0,
                            name='main'),
          'sub': ChatOllama(model='gpt-oss:120b-cloud',
                            name='sub'),
          'context': llama_index_ollama(model='deepseek-v3.1:671b-cloud', temperature=0, request_timeout=240),
 
-         'master':ChatOpenAI(model_name="gpt-5.4-nano-2026-03-17",
+         'master':ChatOpenAI(model_name="gpt-6-luna",
                              openai_api_key=os.environ['OPENAI_API_KEY'],
-                             temperature=0,
                              name='master'),
          'image_caption': ChatOpenAI(model_name="gpt-4.1-mini-2025-04-14",
                                      openai_api_key=os.environ['OPENAI_API_KEY'],

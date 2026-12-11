@@ -83,6 +83,19 @@ def _embed_in_slide_html(slide_html, image_src):
         match_span = (div_start, div_end)
     else:
         match_span = match.span()
+        start, end = match_span
+        # Fix: extend match to balanced div closure when nested divs exist
+        depth = 0
+        for i in range(start, len(slide_html)):
+            chunk = slide_html[i:i+5]
+            if chunk.startswith('<div') and (i + 4 < len(slide_html)) and (slide_html[i + 4] in ' >'):
+                depth += 1
+            elif slide_html[i:i + 6] == '</div>':
+                depth -= 1
+                if depth == 0:
+                    end = i + 6
+                    break
+        match_span = (start, end)
 
     start, end = match_span
     matched_html = slide_html[start:end]

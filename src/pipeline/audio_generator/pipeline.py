@@ -6,7 +6,7 @@ from langchain_core.prompts import PromptTemplate, HumanMessagePromptTemplate, C
 from langchain_core.output_parsers import StrOutputParser
 from langchain_core.runnables import Runnable
 
-from src.logic.writers.audio import SYSTEM_PROMPT
+from src.pipeline.audio_generator import SYSTEM_PROMPT
 
 
 def create_tts_vibe_pipeline(model):

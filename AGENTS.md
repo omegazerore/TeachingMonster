@@ -105,3 +105,74 @@ Do not weaken rules or suppress errors to pass checks. Distinguish pre-existing 
 5. Verify all changes before reporting completion. Never claim success without evidence.
 
 **Stop conditions:** recurring encoding/patch errors; repeated failure with no new diagnostics; file integrity cannot be established; a repair risks overwriting unrelated changes; a validation tool cannot run.
+
+## Writing Python Files via PowerShell
+
+When writing or modifying Python source files through PowerShell (e.g. `python -c "..."`),
+five recurring failure modes have been identified. **Always use the Recommended Workflow
+below to avoid them.**
+
+### Identified Failure Modes
+
+1. **PowerShell parses `python -c "..."` before Python sees it**
+   - PowerShell interprets `$`, `()`, `-`, `
+`, and quotes inside the string.
+   - Multi-line scripts are almost always mangled or split incorrectly.
+   - Result: `MissingExpressionAfterOperator`, `MissingArgument`, or partial execution.
+
+2. **Triple quotes `"""` conflict with outer string delimiters**
+   - Docstrings require `"""`, but if the outer command uses `"` or `'''`,
+     the inner `"""` terminates the string prematurely.
+   - Result: `SyntaxError: unterminated triple-quoted string literal`.
+
+3. **`\\n` is parsed by both PowerShell and Python**
+   - Newline escapes get converted by PowerShell first, then Python again.
+   - Result: actual newlines appear inside string literals, breaking syntax.
+
+4. **Windows terminal defaults to `cp950` instead of UTF-8**
+   - Chinese characters in filenames or log output trigger:
+     `UnicodeEncodeError: 'cp950' codec can't encode character`.
+
+5. **apply_patch / here-strings mangle CJK content**
+   - `apply_patch` and PowerShell here-strings (`@'...'@`) often corrupt
+     Traditional/Simplified Chinese characters.
+   - Result: Mojibake (`??`) in saved files.
+
+### Recommended Workflow
+
+**Always write Python files by starting an interactive Python session (`python -i`)
+and typing or pasting the code directly into the interpreter.**
+
+This bypasses PowerShell's command-line parser entirely.
+
+Example (run in terminal, then type directly into the Python interpreter):
+
+    $ python -i
+    >>> code = """#!/usr/bin/env python3
+    ... # -*- coding: utf-8 -*-
+    ... ...
+    ... """
+    >>> with open("src/foo.py", "w", encoding="utf-8") as f:
+    ...     f.write(code)
+    ...
+
+Note: The `...` continuation prompts are produced automatically by the interpreter; do not type them.
+
+If you must use `python -c` (single-line only):
+- Keep it to **one line**.
+- Use `exec(open('script.py').read())` to run an existing file instead of
+  embedding multi-line strings in the command.
+
+### Mitigations Already in Place
+
+- **UTF-8 output workaround** for failure #4 (include in scripts that print CJK characters):
+  ```python
+  import sys
+  if hasattr(sys.stdout, "reconfigure"):
+      sys.stdout.reconfigure(encoding="utf-8")
+  ```
+- **Encoding verification** is required after every file write:
+  ```powershell
+  python -c "import ast; ast.parse(open('file.py').read())"
+  ```
+  and confirm `??` mojibake does not appear in the file.

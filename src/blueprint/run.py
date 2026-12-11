@@ -33,34 +33,6 @@ from src.blueprint.generation_pipeline import (create_presentation_pipeline, cre
 from src.blueprint.structured_output import LessonBlueprint, StudentProfileInterpretation
 from src.path.path_definition import get_project_dir
 
-def _get_cache_key(course_requirement: str, persona: str) -> str:
-    """Generate a cache key from (course_requirement, persona).
-
-    One course_requirement may map to multiple persona (e.g. different regions),
-    so the cache key includes both fields.
-    """
-    normalized = f"{course_requirement.strip()}|{persona.strip()}"
-    return hashlib.sha256(normalized.encode("utf-8")).hexdigest()[:16]
-
-
-def _copy_from_cache(cache_key: str, target_dir: str) -> bool:
-    """Copy cached blueprint directory to target_dir if cache exists."""
-    cache_dir = os.path.join(get_project_dir(), "data", "cache", "blueprints", cache_key)
-    if not os.path.isdir(cache_dir):
-        return False
-    if os.path.isdir(target_dir):
-        shutil.rmtree(target_dir)
-    shutil.copytree(cache_dir, target_dir)
-    return True
-
-
-def _save_to_cache(cache_key: str, source_dir: str) -> None:
-    """Copy source_dir to cache directory for future reuse."""
-    cache_dir = os.path.join(get_project_dir(), "data", "cache", "blueprints", cache_key)
-    if os.path.isdir(cache_dir):
-        shutil.rmtree(cache_dir)
-    shutil.copytree(source_dir, cache_dir)
-
 
 def main(request_id: str, cache_key: str, course_requirement: str, persona: str) -> str:
 
@@ -130,7 +102,7 @@ def main(request_id: str, cache_key: str, course_requirement: str, persona: str)
             except OutputParserException:
                 logger.info(f"{request_id} Drafting Parsing Error")
 
-        with open(os.path.join(draft_dir, "version_0.json"), "w", encoding="utf-8") as f:
+        with open(draft_v0, "w", encoding="utf-8") as f:
             f.write(output.model_dump_json(indent=2))
 
     else:

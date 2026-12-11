@@ -17,6 +17,7 @@ _RATIO_SIZE_MAP = {
 
 _MAX_RETRIES = 3
 
+IMAGE_MODEL = "gpt-image-2.5-sunburst"
 
 async def _generate_one_image(
     client,
@@ -41,7 +42,7 @@ async def _generate_one_image(
             logger.info("Generating image (attempt %d/%d): %s...",
                          attempt + 1, max_retries + 1, full_prompt[:80])
             result = await client.images.generate(
-                model="gpt-image-2.5-sunburst",
+                model=IMAGE_MODEL,
                 prompt=full_prompt,
                 size=size,
                 n=1

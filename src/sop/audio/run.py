@@ -7,6 +7,7 @@ from typing import List
 
 import pymupdf
 import whisper
+from concurrent.futures import ProcessPoolExecutor, as_completed
 from langchain_core.messages import HumanMessage
 from mutagen.mp3 import MP3
 from openai import AsyncOpenAI
@@ -110,6 +111,24 @@ def _pdf_pages_to_images(pdf_filename: str, output_dir: str, dpi: int = 200):
         logger.info("Saved page %d as %s", page_number, filepath)
 
 
+# ProcessPool worker functions (module-level, picklable)
+_whisper_model = None
+
+
+def _init_whisper_worker(download_root: str):
+    """Load whisper model once per worker process."""
+    global _whisper_model
+    import whisper
+
+    _whisper_model = whisper.load_model("small", device="cpu", download_root=download_root)
+
+
+def _transcribe_one(args):
+    """Transcribe a single audio file. Must run after _init_whisper_worker."""
+    audio_path, kwargs = args
+    return _whisper_model.transcribe(audio_path, **kwargs)
+
+
 def main(messages: List[HumanMessage], source_dir: str, persona: str, pdf_filename: str = ""):
 
     instruction = dedent("""
@@ -165,23 +184,60 @@ def main(messages: List[HumanMessage], source_dir: str, persona: str, pdf_filena
 
     download_root = os.path.join(get_project_dir(), "whisper")
     kwargs = {"word_timestamps": True, "language": "zh"}
-    whisper_model = whisper.load_model("small", device="cpu", download_root=download_root)
+
+    # Build list of STT tasks
+    stt_tasks = []
+    for slide_number, script in enumerate(scripts.scripts, start=1):
+        audio_path = os.path.join(output_dir, f"slide_{slide_number}_audio.mp3")
+        if not os.path.isfile(audio_path):
+            logger.warning("Audio file not found, skipping STT for slide %d", slide_number)
+            continue
+        stt_tasks.append((slide_number, script, audio_path))
+
+    # Run STT concurrently via ProcessPool
+    stt_results = {}
+    if stt_tasks:
+        max_workers = min(4, len(stt_tasks))
+        with ProcessPoolExecutor(
+            max_workers=max_workers,
+            initializer=_init_whisper_worker,
+            initargs=(download_root,),
+        ) as executor:
+            future_to_slide = {
+                executor.submit(_transcribe_one, (audio_path, kwargs)): slide_number
+                for slide_number, script, audio_path in stt_tasks
+            }
+            for future in as_completed(future_to_slide):
+                slide_number = future_to_slide[future]
+                try:
+                    result = future.result()
+                    stt_results[slide_number] = result
+                    logger.info("STT done for slide %d", slide_number)
+                except Exception as e:
+                    logger.error("STT failed for slide %d: %s", slide_number, e)
 
     # Build correction pipeline
     correction_model = get_model_config(os.environ["env"]).get("main")
     correction_pipeline = create_correction_pipeline(correction_model)
 
-    from src.sop.audio.structured_output import CorrectedSubtitles
+    subtitle_directory = os.path.join(source_dir, "subtitle")
+    if not os.path.isdir(subtitle_directory):
+        os.mkdir(subtitle_directory)
 
-    for slide_number, script in enumerate(scripts.scripts, start=1):
-        speech_file_path = os.path.join(output_dir, f"slide_{slide_number}_audio.mp3")
-        logger.info("Transcribing slide %d: %s", slide_number, speech_file_path)
+    # Run correction + save subtitles
+    for slide_number, script, audio_path in stt_tasks:
+        if slide_number not in stt_results:
+            continue
 
-        result = whisper_model.transcribe(speech_file_path, **kwargs)
+        subtitle_path = os.path.join(subtitle_directory, f"slide_{slide_number}_subtitles.json")
+        if os.path.isfile(subtitle_path):
+            continue
+
+        result = stt_results[slide_number]
 
         # Build STT segments string for LLM prompt
         stt_segments_lines = []
-        for idx2, seg in enumerate(result["segments"], start=1):
+        for idx2, seg in enumerate(result['segments'], start=1):
             stt_segments_lines.append(
                 f"Segment {idx2}: start={seg['start']:.2f}s end={seg['end']:.2f}s text=\"{seg['text'].strip()}\""
             )
@@ -196,9 +252,9 @@ def main(messages: List[HumanMessage], source_dir: str, persona: str, pdf_filena
         })
 
         # Save corrected subtitles
-        subtitle_path = os.path.join(source_dir, f"slide_{slide_number}_subtitles.json")
         with open(subtitle_path, "w", encoding="utf-8") as f:
             f.write(corrected.model_dump_json(indent=2))
         logger.info("Slide %d corrected: %d segments saved to %s", slide_number, len(corrected.segments), subtitle_path)
 
     logger.info("STT + correction complete for all slides")
+

@@ -12,7 +12,7 @@ SYSTEM_PROMPT = dedent("""\
 - SOURCE 教材：由 <COURSE_REQUIREMENT> 描述的原始培訓內容（主題、學習目標、關鍵知識點）。
 - TARGET 受眾：由 <STUDENT_PERSONA> 描述的目標學員（地區、語言能力、業務/技術背景、在地工作脈絡）。
 - background pipeline：上游診斷階段，分析 SOURCE 教材與 TARGET 受眾之間的知識落差，產出 PEDAGOGICAL_STATE。
-- PEDAGOGICAL_STATE：background pipeline 的輸出，包含 { knowledge_gaps（必須前置補充的落差）, teaching_adjustments（在地化改寫策略） }。
+- PEDAGOGICAL_STATE：background pipeline 的輸出，包含 knowledge_gaps（必須前置補充的落差）, teaching_adjustments（在地化改寫策略)。
 - Draft：經過 presentation pipeline 與 reflection agent 修正後的 LessonBlueprint 骨架，結構正確但內容單薄。
 - LessonBlueprint：本 pipeline 的結構化輸出格式，包含 title、student_profile、slides[]、extension_topic。
 - PERSONA：與 STUDENT_PERSONA / TARGET 受眾同義。
